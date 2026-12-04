@@ -1,0 +1,21 @@
+# Virtual environment & Python cache
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Generated datasets & tokenizer artifacts (persona_seed.jsonl remains tracked)
+data/*.bin
+data/*.pt
+data/tokenizer.json
+
+# Checkpoints & training logs
+checkpoints/
+logs/
+*.pt
+*.pt.tmp
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/

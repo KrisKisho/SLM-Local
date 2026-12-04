@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SLM-Local · Interactive Test Chat</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #161a23;
+      --panel-alt: #1d222e;
+      --border: #2a3140;
+      --text: #e6ebf5;
+      --muted: #94a0b8;
+      --accent: #4f8cff;
+      --accent-hover: #3b78eb;
+      --danger: #e05d6f;
+      --user-bubble: #233554;
+      --assistant-bubble: #1b202b;
+      --chip-bg: #202634;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .sidebar {
+      width: 310px;
+      min-width: 280px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: 0.2px;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 12px;
+    }
+
+    .stat-label { color: var(--muted); font-size: 11px; }
+    .stat-val { font-weight: 600; margin-top: 2px; }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .control-header strong {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    select, input[type="number"], textarea {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    select, input[type="number"] {
+      padding: 7px 10px;
+      width: 100%;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .mode-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .mode-btn {
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 550;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn.active {
+      background: rgba(79, 140, 255, 0.16);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .btn {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 550;
+      cursor: pointer;
+    }
+
+    .btn:hover { border-color: #3d485e; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      height: 52px;
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      background: var(--panel);
+    }
+
+    .pill {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .welcome {
+      max-width: 680px;
+      margin: auto;
+      text-align: center;
+      padding: 24px;
+    }
+
+    .welcome h2 { margin: 0 0 8px; font-size: 20px; }
+    .welcome p { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+
+    .starter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .starter-chip {
+      text-align: left;
+      padding: 10px 12px;
+      background: var(--chip-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .starter-chip:hover { border-color: var(--accent); }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 780px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .msg-row.user { align-items: flex-end; }
+    .msg-row.assistant { align-items: flex-start; }
+
+    .msg-role {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      padding: 0 4px;
+    }
+
+    .bubble {
+      padding: 12px 15px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-width: 88%;
+      border: 1px solid var(--border);
+    }
+
+    .user .bubble {
+      background: var(--user-bubble);
+      border-color: #304973;
+    }
+
+    .assistant .bubble {
+      background: var(--assistant-bubble);
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 7px;
+      height: 14px;
+      background: var(--accent);
+      margin-left: 3px;
+      vertical-align: -2px;
+      animation: blink 0.9s infinite;
+    }
+
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .msg-meta {
+      margin-top: 4px;
+      padding: 0 4px;
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .composer-wrap {
+      border-top: 1px solid var(--border);
+      padding: 14px 20px;
+      background: var(--panel);
+    }
+
+    .composer {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    .composer textarea {
+      flex: 1;
+      resize: none;
+      padding: 10px 12px;
+      min-height: 44px;
+      max-height: 150px;
+      line-height: 1.45;
+      outline: none;
+    }
+
+    .composer textarea:focus { border-color: var(--accent); }
+
+    @media (max-width: 780px) {
+      body { flex-direction: column; }
+      .sidebar {
+        width: 100%;
+        max-height: 36vh;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <h1>SLM-Local Test Console</h1>
+      <p>From-scratch Llama-style decoder trained locally on TinyStories.</p>
+    </div>
+
+    <div class="stats-grid" id="stats-grid">
+      <div><div class="stat-label">Parameters</div><div class="stat-val" id="stat-params">...</div></div>
+      <div><div class="stat-label">Device</div><div class="stat-val" id="stat-device">...</div></div>
+      <div><div class="stat-label">Step</div><div class="stat-val" id="stat-step">...</div></div>
+      <div><div class="stat-label">Best Val Loss</div><div class="stat-val" id="stat-loss">...</div></div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header"><span>Checkpoint</span></div>
+      <select id="checkpoint-select"></select>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header"><span>Prompt Mode</span></div>
+      <div class="mode-toggle">
+        <button type="button" class="mode-btn active" id="mode-completion" data-mode="completion">Completion</button>
+        <button type="button" class="mode-btn" id="mode-chat" data-mode="chat">Multi-turn</button>
+      </div>
+      <div class="hint" id="mode-hint">
+        Completion sends your prompt directly (best for base TinyStories checkpoints).
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header"><span>Max New Tokens</span><strong id="val-max-tokens">100</strong></div>
+      <input type="range" id="max-tokens" min="16" max="256" step="4" value="100" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header"><span>Temperature</span><strong id="val-temp">0.80</strong></div>
+      <input type="range" id="temperature" min="0" max="1.5" step="0.05" value="0.8" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header"><span>Top-K (0 = Off)</span><strong id="val-topk">40</strong></div>
+      <input type="range" id="top-k" min="0" max="100" step="5" value="40" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header"><span>Top-P</span><strong id="val-topp">0.90</strong></div>
+      <input type="range" id="top-p" min="0.1" max="1.0" step="0.05" value="0.9" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header"><span>Seed (Optional)</span></div>
+      <input type="number" id="seed-input" placeholder="Random" />
+    </div>
+
+    <button type="button" class="btn" id="clear-btn">Clear Conversation</button>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <span id="active-model-label">Loading model status...</span>
+      <span class="pill" id="ctx-pill">Context window: 0 / 256 tokens</span>
+    </header>
+
+    <section class="messages" id="messages">
+      <div class="welcome" id="welcome-box">
+        <h2>Test Your Small Language Model</h2>
+        <p>
+          Try a story starter below or enter your own prompt.
+          Note: after 50 smoke-test steps, outputs show early story phrasing; run 1,000 steps for coherent stories.
+        </p>
+        <div class="starter-grid">
+          <button type="button" class="starter-chip">Once upon a time</button>
+          <button type="button" class="starter-chip">Lily found a shiny red ball in the garden.</button>
+          <button type="button" class="starter-chip">One sunny morning, a little blue bird</button>
+          <button type="button" class="starter-chip">Ben wanted to build a tall tower.</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="composer-wrap">
+      <form class="composer" id="chat-form">
+        <textarea id="prompt-input" rows="2" placeholder="Enter a prompt or story starter (Enter to send, Shift+Enter for newline)..."></textarea>
+        <button type="submit" class="btn btn-primary" id="send-btn">Send</button>
+        <button type="button" class="btn btn-danger" id="stop-btn" style="display:none;">Stop</button>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    const state = {
+      mode: "completion",
+      messages: [],
+      generating: false,
+      abortController: null,
+      maxSeqLen: 256,
+    };
+
+    const el = {
+      messages: document.getElementById("messages"),
+      welcome: document.getElementById("welcome-box"),
+      form: document.getElementById("chat-form"),
+      input: document.getElementById("prompt-input"),
+      sendBtn: document.getElementById("send-btn"),
+      stopBtn: document.getElementById("stop-btn"),
+      clearBtn: document.getElementById("clear-btn"),
+      ckptSelect: document.getElementById("checkpoint-select"),
+      activeLabel: document.getElementById("active-model-label"),
+      ctxPill: document.getElementById("ctx-pill"),
+      statParams: document.getElementById("stat-params"),
+      statDevice: document.getElementById("stat-device"),
+      statStep: document.getElementById("stat-step"),
+      statLoss: document.getElementById("stat-loss"),
+      maxTokens: document.getElementById("max-tokens"),
+      temperature: document.getElementById("temperature"),
+      topK: document.getElementById("top-k"),
+      topP: document.getElementById("top-p"),
+      seed: document.getElementById("seed-input"),
+      valMaxTokens: document.getElementById("val-max-tokens"),
+      valTemp: document.getElementById("val-temp"),
+      valTopK: document.getElementById("val-topk"),
+      valTopP: document.getElementById("val-topp"),
+      modeHint: document.getElementById("mode-hint"),
+      modeBtns: document.querySelectorAll(".mode-btn"),
+    };
+
+    function syncSliders() {
+      el.valMaxTokens.textContent = el.maxTokens.value;
+      const t = parseFloat(el.temperature.value);
+      el.valTemp.textContent = t === 0 ? "0.00 (Greedy)" : t.toFixed(2);
+      el.valTopK.textContent = el.topK.value === "0" ? "Off" : el.topK.value;
+      el.valTopP.textContent = parseFloat(el.topP.value).toFixed(2);
+    }
+
+    [el.maxTokens, el.temperature, el.topK, el.topP].forEach((input) => {
+      input.addEventListener("input", syncSliders);
+    });
+    syncSliders();
+
+    el.modeBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        el.modeBtns.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.mode = btn.dataset.mode;
+        el.modeHint.textContent =
+          state.mode === "completion"
+            ? "Completion sends your prompt directly (best for base TinyStories checkpoints)."
+            : "Multi-turn feeds prior turns within the 256-token context window.";
+      });
+    });
+
+    function applyStatus(status) {
+      state.maxSeqLen = status.max_seq_len || 256;
+      el.statParams.textContent = `${(status.params / 1e6).toFixed(2)}M`;
+      el.statDevice.textContent = status.device;
+      el.statStep.textContent = String(status.step);
+      el.statLoss.textContent = status.best_val_loss !== null ? status.best_val_loss.toFixed(4) : "N/A";
+      el.activeLabel.textContent = `${status.checkpoint} · step ${status.step} · vocab ${status.vocab_size}`;
+
+      el.ckptSelect.innerHTML = "";
+      (status.available_checkpoints || []).forEach((ckpt) => {
+        const opt = document.createElement("option");
+        opt.value = ckpt;
+        opt.textContent = ckpt;
+        if (ckpt === status.checkpoint) opt.selected = true;
+        el.ckptSelect.appendChild(opt);
+      });
+    }
+
+    async function fetchStatus() {
+      const resp = await fetch("/api/status");
+      if (!resp.ok) throw new Error("Failed to load model status.");
+      const data = await resp.json();
+      applyStatus(data);
+    }
+
+    el.ckptSelect.addEventListener("change", async () => {
+      if (state.generating) return;
+      el.ckptSelect.disabled = true;
+      try {
+        const resp = await fetch("/api/checkpoint", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ checkpoint: el.ckptSelect.value }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "Failed to switch checkpoint.");
+        applyStatus(data);
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        el.ckptSelect.disabled = false;
+      }
+    });
+
+    function appendMessageRow(role, initialText) {
+      if (el.welcome) el.welcome.style.display = "none";
+      const row = document.createElement("div");
+      row.className = `msg-row ${role}`;
+
+      const label = document.createElement("div");
+      label.className = "msg-role";
+      label.textContent = role === "user" ? "Prompt" : "SLM";
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      const textNode = document.createTextNode(initialText);
+      bubble.appendChild(textNode);
+
+      const meta = document.createElement("div");
+      meta.className = "msg-meta";
+
+      row.appendChild(label);
+      row.appendChild(bubble);
+      row.appendChild(meta);
+      el.messages.appendChild(row);
+      el.messages.scrollTop = el.messages.scrollHeight;
+      return { row, bubble, textNode, meta };
+    }
+
+    function setGeneratingUI(active) {
+      state.generating = active;
+      el.sendBtn.style.display = active ? "none" : "inline-block";
+      el.stopBtn.style.display = active ? "inline-block" : "none";
+      el.ckptSelect.disabled = active;
+      el.clearBtn.disabled = active;
+    }
+
+    async function sendPrompt(promptText) {
+      const trimmed = promptText.trim();
+      if (!trimmed || state.generating) return;
+
+      state.messages.push({ role: "user", content: trimmed });
+      appendMessageRow("user", trimmed);
+      el.input.value = "";
+
+      const assistantUI = appendMessageRow("assistant", state.mode === "completion" ? trimmed : "");
+      const cursor = document.createElement("span");
+      cursor.className = "cursor";
+      assistantUI.bubble.appendChild(cursor);
+
+      setGeneratingUI(true);
+      state.abortController = new AbortController();
+      let generatedText = "";
+
+      try {
+        const resp = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: state.abortController.signal,
+          body: JSON.stringify({
+            messages: state.messages,
+            mode: state.mode,
+            max_new_tokens: parseInt(el.maxTokens.value, 10),
+            temperature: parseFloat(el.temperature.value),
+            top_k: parseInt(el.topK.value, 10),
+            top_p: parseFloat(el.topP.value),
+            seed: el.seed.value.trim() === "" ? null : parseInt(el.seed.value, 10),
+          }),
+        });
+
+        if (!resp.ok || !resp.body) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const events = buffer.split("\n\n");
+          buffer = events.pop() || "";
+
+          for (const rawEvent of events) {
+            const line = rawEvent.trim();
+            if (!line.startsWith("data:")) continue;
+            const payload = JSON.parse(line.slice(5).trim());
+
+            if (payload.type === "meta") {
+              el.ctxPill.textContent = `Context window: ${payload.prompt_tokens} / ${payload.max_seq_len} tokens`;
+            } else if (payload.type === "token") {
+              generatedText += payload.delta;
+              assistantUI.textNode.textContent =
+                state.mode === "completion" ? trimmed + generatedText : generatedText;
+              el.messages.scrollTop = el.messages.scrollHeight;
+            } else if (payload.type === "done") {
+              assistantUI.meta.textContent =
+                `${payload.generated_tokens} tokens · ${payload.tokens_per_sec} tok/s · ` +
+                `${payload.elapsed_sec}s (${payload.stop_reason})`;
+            } else if (payload.type === "error") {
+              throw new Error(payload.message);
+            }
+          }
+        }
+      } catch (err) {
+        if (err.name === "AbortError") {
+          assistantUI.meta.textContent = "Generation stopped by user.";
+        } else {
+          assistantUI.meta.textContent = `Error: ${err.message}`;
+        }
+      } finally {
+        cursor.remove();
+        if (generatedText) {
+          state.messages.push({ role: "assistant", content: generatedText });
+        }
+        setGeneratingUI(false);
+        state.abortController = null;
+        el.input.focus();
+      }
+    }
+
+    el.form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      sendPrompt(el.input.value);
+    });
+
+    el.input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendPrompt(el.input.value);
+      }
+    });
+
+    el.stopBtn.addEventListener("click", () => {
+      if (state.abortController) state.abortController.abort();
+    });
+
+    el.clearBtn.addEventListener("click", () => {
+      if (state.generating) return;
+      state.messages = [];
+      el.messages.innerHTML = "";
+      if (el.welcome) {
+        el.welcome.style.display = "block";
+        el.messages.appendChild(el.welcome);
+      }
+      el.ctxPill.textContent = `Context window: 0 / ${state.maxSeqLen} tokens`;
+      el.input.focus();
+    });
+
+    document.querySelectorAll(".starter-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        sendPrompt(chip.textContent);
+      });
+    });
+
+    fetchStatus().catch((err) => {
+      el.activeLabel.textContent = `Error loading status: ${err.message}`;
+    });
+  </script>
+</body>
+</html>
